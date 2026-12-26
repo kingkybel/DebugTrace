@@ -50,7 +50,7 @@ TEST_F(TraceTest, is_not_tracing)
     TRACE1(y) // Should produce no output
     TRACE0    // Should produce no output
         std::string output = testing::internal::GetCapturedStdout();
-    EXPECT_TRUE(output.empty()) << "Expected no output when tracing is disabled, but got: " << output;
+    EXPECT_TRUE(output.empty()) << "Expected no output when tracing is disabled, but got: '" << output << "'";
 }
 
 // Scenario 3: Trace re-enabled
