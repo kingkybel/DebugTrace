@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.26)
 project(DebugTrace
         VERSION 1.0.0
-        DESCRIPTION "A header only for printing debug information with a simple API and minimal overhead."
+        DESCRIPTION "A header-only-library for printing debug information with a simple API and minimal overhead."
         HOMEPAGE_URL "https://github.com/kingkybel/DebugTrace")
 
 include(GNUInstallDirs)
 include(CTest)
+
 
 # Use shared settings from cmake-common submodule
 include(cmake-common/cmake/DkybBuildSettings.cmake)

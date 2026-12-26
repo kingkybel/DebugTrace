@@ -9,7 +9,6 @@
 #include <gtest/gtest.h>
 #include <gtest/internal/gtest-port.h>
 #include <string>
-#include <tuple>
 
 using namespace std;
 
