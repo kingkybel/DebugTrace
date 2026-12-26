@@ -27,7 +27,7 @@ jobs:
       DEPENDENCY_BUILD_TYPE: Release
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: recursive
 
@@ -48,7 +48,7 @@ jobs:
         echo "hash=$hash" >> "$GITHUB_OUTPUT"
 
     - name: Restore dependency cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ env.DKYB_DEPENDENCY_CACHE_ROOT }}
         key: cmake-env-${{ steps.dependency-hash.outputs.hash }}
@@ -126,7 +126,7 @@ jobs:
         echo "Open `coverage-html/index.html` after download." >> "$GITHUB_STEP_SUMMARY"
 
     - name: Upload coverage artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ github.event.repository.name }}-unit-test-coverage-report
         path: |
@@ -136,7 +136,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload HTML coverage report
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ github.event.repository.name }}-coverage-html-report
         path: coverage-html/
@@ -157,7 +157,7 @@ jobs:
         build-wrapper-linux-x86-64 --out-dir bw-output cmake --build "${{github.workspace}}/build_sonar" --parallel
 
     - name: Sonar scan
-      uses: SonarSource/sonarqube-scan-action@v6
+      uses: SonarSource/sonarqube-scan-action@v9
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       with:
