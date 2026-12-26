@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/dkyb-cache
-      INSTALL_PREFIX: ${{ github.workspace }}/dkyb-install
+      INSTALL_PREFIX: ${{ github.workspace }}/dkyb-cache/install
       DEPENDENCY_LIST: |
         gtest:1.17.0
       DEPENDENCY_BUILD_TYPE: Release
@@ -38,13 +38,23 @@ jobs:
 
     - name: Compute dependency hash
       id: dependency-hash
+      env:
+        DEPENDENCIES: ${{ env.DEPENDENCY_LIST }}
+        DEPENDENCY_BUILD_TYPE: ${{ env.DEPENDENCY_BUILD_TYPE }}
+        INSTALL_PREFIX: ${{ env.INSTALL_PREFIX }}
       run: |
-        deps="${DEPENDENCY_LIST:-}"
-        normalized=$(printf '%s' "$deps" | tr '\r' '\n' | sed -E 's/#.*//g' | sed -E 's/^[[:space:]]+//;s/[[:space:]]+$//' | grep -v '^$' || true)
+        normalized=$(printf '%s' "$DEPENDENCIES" | tr '\r' '\n' | sed -E 's/#.*//g' | sed -E 's/^[[:space:]]+//;s/[[:space:]]+$//' | grep -v '^$' || true)
         if [[ -z "$normalized" ]]; then
           normalized=''
         fi
-        hash=$(printf '%s\n' "$normalized" | sha256sum | awk '{print $1}')
+        compiler_version=$(g++ -dumpfullversion -dumpversion)
+        cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
+        cmake_common_revision=$(git -C cmake-common rev-parse HEAD)
+        platform=$(uname -s)-$(uname -m)
+        hash=$(printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' \
+          "$normalized" "$DEPENDENCY_BUILD_TYPE" "$INSTALL_PREFIX" \
+          "$compiler_version" "$cmake_version" "$platform" "$cmake_common_revision" |
+          sha256sum | awk '{print $1}')
         echo "hash=$hash" >> "$GITHUB_OUTPUT"
 
     - name: Restore dependency cache
@@ -52,9 +62,6 @@ jobs:
       with:
         path: ${{ env.DKYB_DEPENDENCY_CACHE_ROOT }}
         key: cmake-env-${{ steps.dependency-hash.outputs.hash }}
-        restore-keys: |
-          cmake-env-${{ steps.dependency-hash.outputs.hash }}-
-          cmake-env-
 
     - name: Build and cache dependencies
       run: cmake-common/scripts/build-and-cache-dependencies.sh
