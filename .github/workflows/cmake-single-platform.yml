@@ -62,36 +62,6 @@ jobs:
       with:
         path: build/dkyb-cache
         key: dkyb-dependencies-${{ steps.dkyb-dependencies.outputs.key }}
-    - name: Install shared GCC 14
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y gcc-14 g++-14 cmake git
-    - name: Resolve declared dependency cache key
-      id: dkyb-dependencies
-      env:
-        DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/build/dkyb-cache
-      run: |
-        compiler_version=$(/usr/bin/g++-14 -dumpfullversion -dumpversion)
-        cmake \
-          -DDKYB_DEPENDENCY_MANIFEST=cmake/DkybDependencies.cmake \
-          -DDKYB_DEPENDENCY_CACHE_ROOT="$DKYB_DEPENDENCY_CACHE_ROOT" \
-          -DDKYB_DEPENDENCY_RESOLVE_ONLY=ON \
-          -DDKYB_DEPENDENCY_FINGERPRINT_FILE="$RUNNER_TEMP/dkyb-dependencies.txt" \
-          -DDKYB_C_COMPILER=/usr/bin/gcc-14 \
-          -DDKYB_CXX_COMPILER=/usr/bin/g++-14 \
-          -DDKYB_CXX_COMPILER_ID=GNU \
-          -DDKYB_CXX_COMPILER_VERSION="$compiler_version" \
-          -P cmake-common/cmake/DkybDependencyBootstrap.cmake
-        manifest_hash=$(sha256sum cmake/DkybDependencies.cmake | awk '{print $1}')
-        common_hash=$(find cmake-common/cmake -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
-        cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
-        key=$(printf '%s\n' "$manifest_hash" "$common_hash" "$(cat "$RUNNER_TEMP/dkyb-dependencies.txt")" "$compiler_version" "$cmake_version" "$(uname -s)-$(uname -m)" | sha256sum | awk '{print $1}')
-        echo "key=$key" >> "$GITHUB_OUTPUT"
-    - name: Restore dkyb dependency cache
-      uses: actions/cache@v6
-      with:
-        path: build/dkyb-cache
-        key: dkyb-dependencies-${{ steps.dkyb-dependencies.outputs.key }}
     - name: Install build tools
       run: |
         sudo apt-get update
