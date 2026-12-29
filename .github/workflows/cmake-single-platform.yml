@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 env:
+  DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/build/dkyb-cache
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
   BUILD_TYPE: RelWithDebInfo
 
@@ -20,8 +21,8 @@ jobs:
     # See: https://docs.github.com/en/free-pro-team@latest/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix
     runs-on: ubuntu-latest
     env:
-      DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/dkyb-cache
-      INSTALL_PREFIX: ${{ github.workspace }}/dkyb-cache/install
+      DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/build/dkyb-cache
+      INSTALL_PREFIX: ${{ github.workspace }}/build/dkyb-cache/install
       DEPENDENCY_LIST: |
         gtest:1.17.0
       DEPENDENCY_BUILD_TYPE: Release
@@ -31,6 +32,66 @@ jobs:
       with:
         submodules: recursive
 
+    - name: Install shared GCC 14
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-14 g++-14 cmake git
+    - name: Resolve declared dependency cache key
+      id: dkyb-dependencies
+      env:
+        DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/build/dkyb-cache
+      run: |
+        compiler_version=$(/usr/bin/g++-14 -dumpfullversion -dumpversion)
+        cmake \
+          -DDKYB_DEPENDENCY_MANIFEST=cmake/DkybDependencies.cmake \
+          -DDKYB_DEPENDENCY_CACHE_ROOT="$DKYB_DEPENDENCY_CACHE_ROOT" \
+          -DDKYB_DEPENDENCY_RESOLVE_ONLY=ON \
+          -DDKYB_DEPENDENCY_FINGERPRINT_FILE="$RUNNER_TEMP/dkyb-dependencies.txt" \
+          -DDKYB_C_COMPILER=/usr/bin/gcc-14 \
+          -DDKYB_CXX_COMPILER=/usr/bin/g++-14 \
+          -DDKYB_CXX_COMPILER_ID=GNU \
+          -DDKYB_CXX_COMPILER_VERSION="$compiler_version" \
+          -P cmake-common/cmake/DkybDependencyBootstrap.cmake
+        manifest_hash=$(sha256sum cmake/DkybDependencies.cmake | awk '{print $1}')
+        common_hash=$(find cmake-common/cmake -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+        cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
+        key=$(printf '%s\n' "$manifest_hash" "$common_hash" "$(cat "$RUNNER_TEMP/dkyb-dependencies.txt")" "$compiler_version" "$cmake_version" "$(uname -s)-$(uname -m)" | sha256sum | awk '{print $1}')
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - name: Restore dkyb dependency cache
+      uses: actions/cache@v6
+      with:
+        path: build/dkyb-cache
+        key: dkyb-dependencies-${{ steps.dkyb-dependencies.outputs.key }}
+    - name: Install shared GCC 14
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-14 g++-14 cmake git
+    - name: Resolve declared dependency cache key
+      id: dkyb-dependencies
+      env:
+        DKYB_DEPENDENCY_CACHE_ROOT: ${{ github.workspace }}/build/dkyb-cache
+      run: |
+        compiler_version=$(/usr/bin/g++-14 -dumpfullversion -dumpversion)
+        cmake \
+          -DDKYB_DEPENDENCY_MANIFEST=cmake/DkybDependencies.cmake \
+          -DDKYB_DEPENDENCY_CACHE_ROOT="$DKYB_DEPENDENCY_CACHE_ROOT" \
+          -DDKYB_DEPENDENCY_RESOLVE_ONLY=ON \
+          -DDKYB_DEPENDENCY_FINGERPRINT_FILE="$RUNNER_TEMP/dkyb-dependencies.txt" \
+          -DDKYB_C_COMPILER=/usr/bin/gcc-14 \
+          -DDKYB_CXX_COMPILER=/usr/bin/g++-14 \
+          -DDKYB_CXX_COMPILER_ID=GNU \
+          -DDKYB_CXX_COMPILER_VERSION="$compiler_version" \
+          -P cmake-common/cmake/DkybDependencyBootstrap.cmake
+        manifest_hash=$(sha256sum cmake/DkybDependencies.cmake | awk '{print $1}')
+        common_hash=$(find cmake-common/cmake -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')
+        cmake_version=$(cmake --version | sed -n '1s/^cmake version //p')
+        key=$(printf '%s\n' "$manifest_hash" "$common_hash" "$(cat "$RUNNER_TEMP/dkyb-dependencies.txt")" "$compiler_version" "$cmake_version" "$(uname -s)-$(uname -m)" | sha256sum | awk '{print $1}')
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - name: Restore dkyb dependency cache
+      uses: actions/cache@v6
+      with:
+        path: build/dkyb-cache
+        key: dkyb-dependencies-${{ steps.dkyb-dependencies.outputs.key }}
     - name: Install build tools
       run: |
         sudo apt-get update
@@ -69,7 +130,7 @@ jobs:
     - name: Configure CMake
       # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
       # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDKYB_DEPENDENCY_CACHE_ROOT=${{env.DKYB_DEPENDENCY_CACHE_ROOT}} -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
+      run: cmake -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/cmake-common/cmake/DkybToolchain.cmake" -DDKYB_DEPENDENCY_CACHE_ROOT="${{ github.workspace }}/build/dkyb-cache" -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DDKYB_DEPENDENCY_CACHE_ROOT=${{env.DKYB_DEPENDENCY_CACHE_ROOT}} -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
 
     - name: Build
       # Build your program with the given configuration
@@ -82,7 +143,7 @@ jobs:
 
     - name: Configure CMake (coverage)
       run: |
-        cmake -B ${{github.workspace}}/build-coverage -DCMAKE_BUILD_TYPE=Coverage -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
+        cmake -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/cmake-common/cmake/DkybToolchain.cmake" -DDKYB_DEPENDENCY_CACHE_ROOT="${{ github.workspace }}/build/dkyb-cache" -B ${{github.workspace}}/build-coverage -DCMAKE_BUILD_TYPE=Coverage -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
 
     - name: Build (coverage)
       run: cmake --build ${{github.workspace}}/build-coverage --config Coverage
@@ -157,7 +218,7 @@ jobs:
 
     - name: Configure CMake (sonar)
       run: |
-        cmake -S . -B "${{github.workspace}}/build_sonar" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
+        cmake -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/cmake-common/cmake/DkybToolchain.cmake" -DDKYB_DEPENDENCY_CACHE_ROOT="${{ github.workspace }}/build/dkyb-cache" -S . -B "${{github.workspace}}/build_sonar" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_PREFIX_PATH=${{ env.INSTALL_PREFIX }}
 
     - name: Build (captured by build-wrapper)
       run: |

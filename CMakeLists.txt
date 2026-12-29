@@ -12,8 +12,8 @@ include(CTest)
 include(cmake-common/cmake/DkybBuildSettings.cmake)
 dkyb_apply_common_settings(CXX_STANDARD 23)
 
-dkyb_update_submodules()
-
+include(cmake-common/cmake/DkybDependency.cmake)
+dkyb_initialize_dependencies()
 set(CMAKE_FIND_LIBRARY_PREFIXES lib)
 set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
 set(BUILD_SHARED_LIBS OFF)
