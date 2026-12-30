@@ -21,7 +21,7 @@ Tracing is compile-time gated:
 
 The installation and build is tested on *ubuntu26.04 LTS*
 
-GitHub Actions tool and dependency version pins are configured in [`.github/versions.env`](.github/versions.env).
+GitHub Actions version pins are read from [`.github/versions.env`](.github/versions.env) when present. If it is absent, the workflow uses `cmake-common/.github/versions.env`; an unspecified GTest version defaults to `latest`.
 
 ## dependencies
 
