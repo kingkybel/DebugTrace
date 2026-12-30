@@ -19,7 +19,9 @@ Tracing is compile-time gated:
 
 # Installation
 
-The installation and build is tested on *ubuntu24.04 LTS*
+The installation and build is tested on *ubuntu26.04 LTS*
+
+GitHub Actions tool and dependency version pins are configured in [`.github/versions.env`](.github/versions.env).
 
 ## dependencies
 

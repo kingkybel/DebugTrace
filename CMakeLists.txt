@@ -45,5 +45,4 @@ set(CMAKE_CXX_CLANG_TIDY "clang-tidy;-checks=* -p ${CMAKE_SOURCE_DIR}/build")
 file(GLOB HEADER_FILES ${CMAKE_SOURCE_DIR}/include/*.h)
 
 # Install the header files directly under 'include/dkyb'
-install(FILES ${HEADER_FILES}
-        DESTINATION include/dkyb)
+install(FILES ${HEADER_FILES} DESTINATION include/dkyb)
